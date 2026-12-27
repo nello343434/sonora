@@ -48,6 +48,13 @@ npm start
 ### Facultatif : Jamendo
 Dans **Apparence**, tu peux saisir une clé API Jamendo gratuite pour chercher de la musique libre.
 
+### Facultatif : extraire l'audio d'une vidéo
+`tools/audio_mp3.py` convertit en MP3 l'audio d'une vidéo dont tu as les droits (tes vidéos, contenus libres). Il demande Python, ffmpeg et `pip install -U yt-dlp`. Le MP3 s'importe ensuite dans « Ma musique ».
+
+```bash
+python tools/audio_mp3.py "https://exemple.org/ma-video" -o musique
+```
+
 ## Structure
 
 ```
