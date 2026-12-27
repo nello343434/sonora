@@ -283,6 +283,7 @@ async function playIndex(i) {
       ytPending = null; ytPlaying = false;
       if (ytReady) ytPlayer.stopVideo();
       await resolveTrack(t);
+      window.SonoraCache.begin(audio, t, S.resumeId === t.id); S.resumeId = null;   // reprise de lecture (local-cache.js)
       audio.src = t.src;
       await audio.play();
     }
@@ -316,7 +317,7 @@ function prev() {
 }
 function togglePlay() {
   const t = S.queue[S.qi];
-  if (t && S.restored) { S.restored = false; playIndex(S.qi); return; }      // file reprise au démarrage : rien n'est encore chargé
+  if (t && S.restored) { S.restored = false; S.resumeId = t.id; playIndex(S.qi); return; }      // file reprise au démarrage : rien n'est encore chargé
   if (!t) { if (S.queue.length) playIndex(0); return; }
   if (isYT()) {
     if (!ytReady) return;
@@ -370,6 +371,7 @@ function refreshPlayingMarks() {
   queueChanged();                                  // panneau de la file d'attente
 }
 
+window.SonoraCache.watch(audio);
 audio.addEventListener('play', updatePlayer);
 audio.addEventListener('pause', updatePlayer);
 audio.addEventListener('ended', () => { if (S.repeat === 2) { audio.currentTime = 0; audio.play(); } else next(true); });

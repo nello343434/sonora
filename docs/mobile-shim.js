@@ -81,61 +81,16 @@
     document.body.appendChild(i); i.click();
   });
 
-  // ---- fichiers audio du téléphone (import dans « Ma musique ») : stockés dans la mémoire de l'appli (IndexedDB)
-  const idb = () => new Promise((res, rej) => { const r = indexedDB.open('sonora-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-  const idbPut = async (k, blob) => { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('f', 'readwrite'); tx.objectStore('f').put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); };
-  const idbGet = async (k) => { const db = await idb(); return new Promise((res, rej) => { const r = db.transaction('f').objectStore('f').get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); };
-  const fileUrls = {};
-  const fileURL = async (k) => { if (fileUrls[k]) return fileUrls[k]; const b = await idbGet(k); if (!b) throw new Error('FILE_MISSING'); return (fileUrls[k] = URL.createObjectURL(b)); };
-  async function readTags(file) {
-    const out = {};
-    try {
-      const buf = new Uint8Array(await file.slice(0, 1536 * 1024).arrayBuffer());
-      if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) {
-        const ver = buf[3], sz = ((buf[6] & 127) << 21) | ((buf[7] & 127) << 14) | ((buf[8] & 127) << 7) | (buf[9] & 127);
-        const end = Math.min(buf.length, 10 + sz);
-        const dec = (a) => { if (!a.length) return ''; const e = a[0], d = a.subarray(1); try { return new TextDecoder(e === 0 ? 'iso-8859-1' : e === 1 ? 'utf-16' : e === 2 ? 'utf-16be' : 'utf-8').decode(d).replace(/\0/g, '').trim(); } catch (x) { return ''; } };
-        let p = 10;
-        while (p + 10 <= end) {
-          const id = String.fromCharCode(buf[p], buf[p + 1], buf[p + 2], buf[p + 3]); if (!/^[A-Z0-9]{4}$/.test(id)) break;
-          const fs = ver === 4 ? ((buf[p + 4] & 127) << 21) | ((buf[p + 5] & 127) << 14) | ((buf[p + 6] & 127) << 7) | (buf[p + 7] & 127) : buf[p + 4] * 16777216 + (buf[p + 5] << 16) + (buf[p + 6] << 8) + buf[p + 7];
-          if (fs <= 0 || p + 10 + fs > buf.length) break;
-          const body = buf.subarray(p + 10, p + 10 + fs);
-          if (id === 'TIT2') out.title = dec(body); else if (id === 'TPE1') out.artist = dec(body); else if (id === 'TALB') out.album = dec(body);
-          else if (id === 'APIC' && !out.pic) {
-            const enc = body[0]; let i = 1; while (i < body.length && body[i] !== 0) i++; i += 2;
-            if (enc === 0 || enc === 3) { while (i < body.length && body[i] !== 0) i++; i++; } else { while (i + 1 < body.length && !(body[i] === 0 && body[i + 1] === 0)) i += 2; i += 2; }
-            if (i < body.length) out.pic = body.slice(i);
-          }
-          p += 10 + fs;
-        }
-      }
-    } catch (e) { /* pas de tags : on utilisera le nom du fichier */ }
-    return out;
-  }
-  async function smallCover(bytes) {
-    try {
-      const bmp = await createImageBitmap(new Blob([bytes])), S0 = 160, c = document.createElement('canvas'); c.width = c.height = S0;
-      const m = Math.min(bmp.width, bmp.height), sx = (bmp.width - m) / 2, sy = (bmp.height - m) / 2;
-      c.getContext('2d').drawImage(bmp, sx, sy, m, m, 0, 0, S0, S0); return c.toDataURL('image/jpeg', 0.72);
-    } catch (e) { return ''; }
-  }
-  const audioDur = (url) => new Promise((res) => { const a = new Audio(); a.preload = 'metadata'; let d = false; const fin = (v) => { if (d) return; d = true; a.src = ''; res(v); }; a.onloadedmetadata = () => fin(isFinite(a.duration) ? Math.round(a.duration) : 0); a.onerror = () => fin(0); setTimeout(() => fin(0), 4000); a.src = url; });
+  // ---- fichiers audio du téléphone (import dans « Ma musique ») : stockés par local-cache.js
   const pickAudio = () => new Promise((res) => {
     const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = 'audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus'; i.style.cssText = 'position:fixed;left:-9999px;opacity:0';
     let done = false; const fin = (v) => { if (done) return; done = true; res(v); setTimeout(() => i.remove(), 500); };
     i.onchange = async () => {
-      const files = [...(i.files || [])], out = [];
-      for (const f of files) {
-        try {
-          const id = 'f:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-          const tg = await readTags(f);
-          const base = f.name.replace(/\.[^.]+$/, '').replace(/_/g, ' '), sp = /^(.+?)\s+[-–]\s+(.+)$/.exec(base);
-          await idbPut(id, f);
-          const url = await fileURL(id);
-          out.push({ id, fileId: id, title: tg.title || (sp ? sp[2] : base), artist: tg.artist || (sp ? sp[1] : 'Fichier audio'), album: tg.album || '', duration: await audioDur(url), image: tg.pic ? await smallCover(tg.pic) : '', source: 'local', src: url });
-        } catch (e) { /* fichier illisible : ignoré */ }
+      const out = []; let bad = 0, full = false;
+      for (const f of [...(i.files || [])]) {
+        try { out.push(await window.SonoraCache.add(f)); } catch (e) { bad++; if (e && e.message === 'QUOTA') { full = true; break; } }
       }
+      if (full) toast('Espace de stockage plein : import interrompu'); else if (bad) toast(bad + ' fichier(s) impossible(s) à importer');
       fin(out);
     };
     i.addEventListener('cancel', () => fin([]));
@@ -195,7 +150,7 @@
     // clé YouTube : le relais s'en occupe
     ytKeyStatus: async () => ({ pub: true, hasKey: false }), ytKeySave: no, ytKeyClear: no, ytPublicSet: no, ytPublicTest: no,
     // fonctions de bureau : sans objet sur téléphone
-    pickFolder: none, pickFiles: pickAudio, fileURL, pickImage: pickImg, pickImageData: pickImg,
+    pickFolder: none, pickFiles: pickAudio, fileURL: (id) => window.SonoraCache.url(id), pickImage: pickImg, pickImageData: pickImg,
     winCmd: () => {}, winIsMax: no, onWinState: () => {},
     overlayConfig: none, overlayState: () => {}, onOverlayCmd: () => {},
     checkUpdate: async () => ({ ok: false, error: 'Mise à jour : télécharge le nouvel APK.' }), installUpdate: no, onUpdate: () => {},
