@@ -28,9 +28,19 @@
   function rename(p) { askText('Renommer la playlist', 'Nom', (n) => { p.name = n.trim().slice(0, 80) || p.name; done(p, 'Playlist renommée'); }); const i = document.getElementById('modal-in'); if (i) { i.value = p.name; i.select(); } }
   function move(p, d) { const i = S.playlists.indexOf(p), j = i + d; if (j < 0 || j >= S.playlists.length) return; S.playlists.splice(i, 1); S.playlists.splice(j, 0, p); persist(); renderPlaylists(); }
   function dedupe(p) { const seen = new Set(); const n = p.tracks.length; p.tracks = p.tracks.filter((t) => { const k = tk(t); if (seen.has(k)) return false; seen.add(k); return true; }); done(p, n === p.tracks.length ? 'Aucun doublon' : plural(n - p.tracks.length, 'doublon') + ' supprimé' + (n - p.tracks.length > 1 ? 's' : '')); }
+  // fichiers audio de l'appareil : rangés dans « Ma musique » et ajoutés à la playlist (sans doubler un titre déjà présent)
+  async function importAudio(p) {
+    const files = (await window.api.pickFiles()) || [];
+    if (!files.length) return;
+    S.library.push(...files.filter((f) => !S.library.some((x) => x.fileId && tkey(x) === tkey(f))));
+    const add = files.filter((f, i) => !p.tracks.some((x) => sameTrack(x, f)) && files.findIndex((x) => tkey(x) === tkey(f)) === i);
+    add.forEach((f) => p.tracks.push({ ...f, addedAt: Date.now() }));
+    done(p, plural(files.length, 'fichier') + ' importé' + (files.length > 1 ? 's' : '') + ' dans « ' + p.name + ' »');
+  }
   function importInto(p) {
     const r = { left: innerWidth / 2 - 130, bottom: innerHeight / 2 - 40 };
     showMenu(r.left, r.bottom, [
+      { label: 'Mes fichiers audio (MP3…)', fn: () => importAudio(p) },
       { label: 'Depuis un lien (Spotify, Deezer, Apple Music)', fn: () => askText('Ajouter à « ' + p.name + ' »', 'Lien Spotify, Deezer ou Apple Music', (u) => window.sonoraImport && window.sonoraImport.run(u, p.id)) },
       { label: 'Depuis un fichier (CSV, M3U, TXT, JSON)', fn: () => window.sonoraImport && window.sonoraImport.pickFile(p.id) }]);
   }
