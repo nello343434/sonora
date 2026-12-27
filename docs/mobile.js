@@ -258,6 +258,7 @@
             { label: 'Ajouter à la file d’attente', fn: () => queueAdd(t) },
             ...S.playlists.map((p) => ({ label: 'Ajouter à « ' + p.name + ' »', fn: () => addToPlaylist(p, t) })),
             { label: 'Nouvelle playlist…', fn: () => askText('Nouvelle playlist', 'Nom', (n) => { const p = { id: uid(), name: n, tracks: [] }; S.playlists.push(p); addToPlaylist(p, t); }) },
+            ...(window.sonoraDownload ? window.sonoraDownload.items(t) : []),
             { label: 'Accéder à la file d’attente', fn: () => { const b = document.getElementById('btn-queue'); if (b) b.click(); } },
             { label: 'Voir l’artiste', fn: () => { try { window.sonoraFS.close(); } catch (e) { /* ignoré */ } if (window.sonoraOpenArtist) window.sonoraOpenArtist(t.artist); } }
           ];
@@ -306,10 +307,11 @@
       list: P('<path d="M4 7h16M4 12h16M4 17h16"/>'),
       user: P('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'),
       x: P('<path d="M6 6l12 12M18 6L6 18"/>'),
+      down: P('<path d="M12 4v11M7.2 10.6 12 15.4l4.8-4.8M5 19.6h14"/>'),
       note: P('<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2.5"/><circle cx="17" cy="16" r="2.5"/>'),
       lib: P('<path d="M5 4v16M10 4v16M15 5l4 15"/>')
     };
-    const iconFor = (l) => /aimé|like/i.test(l) ? IC.heart : /playlist/i.test(l) ? IC.plus : /Accéder/i.test(l) ? IC.list : /file d/i.test(l) || /ensuite/i.test(l) ? IC.queue : /artiste/i.test(l) ? IC.user : /retirer|supprimer/i.test(l) ? IC.x : /Ma musique/i.test(l) ? IC.lib : IC.note;
+    const iconFor = (l) => /^Télécharger/.test(l) ? IC.down : /les téléchargements|Arrêter/.test(l) ? IC.x : /aimé|like/i.test(l) ? IC.heart : /playlist/i.test(l) ? IC.plus : /Accéder/i.test(l) ? IC.list : /file d/i.test(l) || /ensuite/i.test(l) ? IC.queue : /artiste/i.test(l) ? IC.user : /retirer|supprimer/i.test(l) ? IC.x : /Ma musique/i.test(l) ? IC.lib : IC.note;
     const esc2 = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     function present(x, y, items) {
       const head = window.__mh; window.__mh = null;

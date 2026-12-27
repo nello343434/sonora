@@ -441,7 +441,8 @@ async function searchJamendo(q) {
   const data = await window.api.fetchJson(url);
   return (data.results || []).map(r => ({
     id: 'j:' + r.id, title: r.name, artist: r.artist_name, duration: r.duration,
-    src: r.audio, image: r.image, source: 'jamendo'
+    src: r.audio, image: r.image, source: 'jamendo',
+    dl: r.audiodownload_allowed ? r.audiodownload : ''
   }));
 }
 async function searchArchive(q) {
@@ -554,7 +555,7 @@ const VIEWS = {
     const ui = S.libUI;
     const chip = (k, n) => `<button class="chip ${ui.filter === k ? 'on' : ''}" data-act="lib-filter" data-f="${k}">${n}</button>`;
     return `<div class="lib-top"><h1>Bibliothèque</h1><div class="lib-btns"><button class="btn ghost" data-keepmenu data-act="import-playlist" title="Spotify, Deezer, Apple Music ou fichier">${I.download} Importer</button><button class="btn" data-act="new-playlist">${I.plus} Créer</button></div></div>
-      <div class="lib-bar"><div class="chips">${ui.filter !== 'all' ? `<button class="chip" data-act="lib-filter" data-f="all" title="Tout afficher">${I.close}</button>` : ''}${chip('all', 'Tout')}${chip('playlists', 'Playlists')}${chip('local', 'Ma musique')}</div>
+      <div class="lib-bar"><div class="chips">${ui.filter !== 'all' ? `<button class="chip" data-act="lib-filter" data-f="all" title="Tout afficher">${I.close}</button>` : ''}${chip('all', 'Tout')}${chip('playlists', 'Playlists')}${chip('local', 'Ma musique')}<button class="chip" data-act="goto" data-view="free" title="Musique libre à télécharger en MP3">Musique libre</button></div>
         <div class="lib-tools"><input id="lib-q" class="lib-q" placeholder="Rechercher…" value="${esc(S.libQ)}">
           <button class="chip ghost" data-act="lib-sort" title="Trier">${ui.sort === 'recent' ? 'Récents' : 'A–Z'}</button>
           <button class="icon-btn" data-act="lib-view" title="Affichage">${ui.view === 'grid' ? I.list : I.grid}</button></div></div>
@@ -710,6 +711,7 @@ const mainClick = async e => {
       if (t.source !== 'local' && S.view !== 'library') items.push({ label: 'Ajouter à Ma musique', fn: () => addToLibrary([t]) });
       if (S.view === 'library') items.push({ label: 'Retirer de Ma musique', fn: () => { S.library = S.library.filter(x => x.id !== t.id); persist(); render(); } });
       if (S.view === 'playlist') items.push({ label: 'Retirer de la playlist', fn: () => { const p = S.playlists.find(x => x.id === S.viewArg); p.tracks = p.tracks.filter(x => x.id !== t.id); persist(); render(); } });
+      if (window.sonoraDownload) items.push(...window.sonoraDownload.items(t));
       showMenu(r.left - 160, r.bottom + 4, items); break;
     }
     case 'play-recent': playFrom(S.recent, i); break;

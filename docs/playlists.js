@@ -38,7 +38,7 @@
   function rowOne({ t, k }, i, drag) {
     return `<div class="track plp-track${onNow(t) ? ' playing' : ''}" data-act="play-row" data-i="${i}" data-k="${k}"${drag ? ' draggable="true"' : ''}>` +
       `<div class="num">${onNow(t) ? EQ : i + 1}</div><div class="t-img" ${artStyle(t)}>${t.image ? '' : I.note}</div>` +
-      `<div class="plp-tx"><div class="t-title">${esc(t.title)}</div><div class="t-artist">${esc(t.artist)}</div></div>` +
+      `<div class="plp-tx"><div class="t-title">${esc(t.title)}</div><div class="t-artist">${window.sonoraOffline ? window.sonoraOffline.mark(t) : ''}${esc(t.artist)}</div></div>` +
       `<div class="t-artist plp-album">${esc(t.album || '')}</div><div class="t-artist plp-date">${dateFr(t.addedAt)}</div>` +
       `<button class="icon-btn ${isLiked(t) ? 'on' : ''}" data-act="like" data-i="${i}" title="J'aime">${isLiked(t) ? I.heartFill : I.heart}</button>` +
       `<div class="t-dur">${t.duration ? fmt(t.duration) : ''}</div><button class="icon-btn" data-act="more" data-i="${i}" title="Plus">${I.more}</button></div>`;

@@ -20,6 +20,7 @@
   }
   function deletePlaylist(p) {
     if (!confirm('Supprimer « ' + p.name + ' » ? Les ' + plural(p.tracks.length, 'titre') + ' de cette playlist ne seront plus dans Sonora.')) return;
+    if (window.sonoraOffline) window.sonoraOffline.remove(p);
     S.playlists = S.playlists.filter((x) => x.id !== p.id); persist(); renderPlaylists();
     if (S.view === 'playlist' && S.viewArg === p.id) go('collection'); else render();
     toast('Playlist supprimée');
@@ -38,6 +39,7 @@
     l.push({ label: 'Lire', fn: () => { if (p.tracks.length) playFrom(p.tracks, 0, p.name); else toast('Playlist vide'); } });
     l.push({ label: 'Lecture aléatoire', fn: () => { if (p.tracks.length) { S.shuffle = true; playFrom(p.tracks, Math.floor(Math.random() * p.tracks.length), p.name); } else toast('Playlist vide'); } });
     l.push({ label: 'Ajouter à la file d’attente', fn: () => { p.tracks.forEach((t) => queueAdd(t)); } });
+    if (window.sonoraOffline) l.push(...window.sonoraOffline.items(p));
     l.push({ label: 'Renommer', fn: () => rename(p) });
     if (ctx === 'side') l.push({ label: 'Modifier les détails (photo, couleur…)', fn: () => { go('playlist', p.id); setTimeout(() => { const e = $1('[data-pl="edit"]'); if (e) e.click(); }, 120); } });
     l.push({ label: 'Importer des titres dans cette playlist…', fn: () => importInto(p) });
@@ -79,6 +81,7 @@
       { label: 'Ajouter à la file d’attente', fn: () => queueAdd(t) },
       { label: isLiked(t) ? 'Retirer des titres aimés' : 'Ajouter aux titres aimés', fn: () => { toggleLike(t); updatePlayer(); render(); } },
       ...S.playlists.filter((x) => x.id !== p.id).slice(0, 12).map((x) => ({ label: 'Ajouter à « ' + x.name + ' »', fn: () => addToPlaylist(x, t) })),
+      ...(window.sonoraDownload ? window.sonoraDownload.items(t) : []),
       { label: 'Déplacer en haut', fn: () => { const [it] = p.tracks.splice(k, 1); p.tracks.unshift(it); p.sort = 'custom'; done(p); } },
       { label: 'Déplacer en bas', fn: () => { const [it] = p.tracks.splice(k, 1); p.tracks.push(it); p.sort = 'custom'; done(p); } },
       { label: PM.on ? 'Quitter la sélection' : 'Sélectionner plusieurs titres', fn: () => toggleMode(!PM.on, k) },

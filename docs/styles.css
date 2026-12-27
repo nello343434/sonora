@@ -1230,3 +1230,6 @@ body:not(.np-open):not(.q-open) .hm-tracks { background: rgba(0,0,0,.16); border
 .fs-flash:hover { background: rgba(255,255,255,.22); }
 .fs-flash svg { width: 20px; height: 20px; fill: currentColor; }
 .fs-flash.off { color: rgba(255,255,255,.45); } .fs-flash.off::after { content: ''; position: absolute; width: 26px; height: 2px; background: currentColor; transform: rotate(-45deg); border-radius: 2px; }
+
+/* titre téléchargé dans l’appli */
+.off-ok { display: inline-block; color: var(--accent); margin-right: 5px; } .off-ok svg.i { display: inline-block; width: 13px; height: 13px; margin: 0; vertical-align: -2px; }

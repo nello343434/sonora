@@ -2,6 +2,8 @@ const { app, BrowserWindow, ipcMain, dialog, shell, session } = require('electro
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
+const { Readable } = require('stream');
+const { pipeline } = require('stream/promises');
 
 const AUDIO_EXT = new Set(['.mp3', '.flac', '.wav', '.ogg', '.m4a', '.opus', '.aac']);
 const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'];
@@ -142,6 +144,27 @@ ipcMain.handle('yt-search', async (_e, q) => {
     duration: dur[i.id.videoId],
     source: 'youtube'
   }));
+});
+
+// « Télécharger le MP3 » : uniquement les sources qui proposent leurs fichiers au téléchargement
+const DOWNLOAD_HOST = /^(?:[\w-]+\.)*(?:archive\.org|jamendo\.com)$/;
+ipcMain.handle('download-file', async (_e, url, name) => {
+  const u = new URL(url);
+  if (u.protocol !== 'https:' || !DOWNLOAD_HOST.test(u.hostname)) throw new Error('Hôte non autorisé');
+  const r = await dialog.showSaveDialog({
+    defaultPath: path.join(app.getPath('downloads'), path.basename(String(name))),
+    filters: [{ name: 'MP3', extensions: ['mp3'] }]
+  });
+  if (r.canceled || !r.filePath) return 'canceled';
+  const res = await fetch(url);
+  if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+  if (/text\/html|json/.test(res.headers.get('content-type') || '')) throw new Error('Pas un fichier audio');
+  const tmp = r.filePath + '.part';                              // un téléchargement coupé ne laisse pas de MP3 incomplet
+  try {
+    await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(tmp));
+    await fs.promises.rename(tmp, r.filePath);
+  } catch (e) { await fs.promises.rm(tmp, { force: true }); throw e; }
+  return 'saved';
 });
 
 ipcMain.handle('open-external', (_e, url) => {

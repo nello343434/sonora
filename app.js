@@ -400,7 +400,8 @@ async function searchJamendo(q) {
   const data = await window.api.fetchJson(url);
   return (data.results || []).map(r => ({
     id: 'j:' + r.id, title: r.name, artist: r.artist_name, duration: r.duration,
-    src: r.audio, image: r.image, source: 'jamendo'
+    src: r.audio, image: r.image, source: 'jamendo',
+    dl: r.audiodownload_allowed ? r.audiodownload : ''
   }));
 }
 async function searchArchive(q) {
@@ -659,6 +660,7 @@ $('#main').addEventListener('click', async e => {
       if (t.source !== 'local' && S.view !== 'library') items.push({ label: 'Ajouter à Ma musique', fn: () => addToLibrary([t]) });
       if (S.view === 'library') items.push({ label: 'Retirer de Ma musique', fn: () => { S.library = S.library.filter(x => x.id !== t.id); persist(); render(); } });
       if (S.view === 'playlist') items.push({ label: 'Retirer de la playlist', fn: () => { const p = S.playlists.find(x => x.id === S.viewArg); p.tracks = p.tracks.filter(x => x.id !== t.id); persist(); render(); } });
+      if (window.sonoraDownload) items.push(...window.sonoraDownload.items(t));
       showMenu(r.left - 160, r.bottom + 4, items); break;
     }
     case 'play-recent': playFrom(S.recent, i); break;

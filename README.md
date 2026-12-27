@@ -10,6 +10,8 @@ Un lecteur de musique de bureau (Electron) : bibliothèque locale, recherche dan
 - **Recherche en direct** : artistes, titres, albums et singles avec leurs vraies pochettes (données Deezer), pages d'artistes, historique des recherches récentes.
 - **Lecture** : les titres du catalogue sont lus via la vidéo YouTube correspondante (API YouTube, clé requise).
 - **Playlists personnalisables** : photo de couverture, nom, description, couleur, tri, recherche dans la playlist, mode compact, réordonner par glisser-déposer, ajout de titres depuis la page.
+- **Télécharger le MP3** : menu « Plus » d'un titre Internet Archive ou Jamendo (si l'artiste l'autorise). Les titres lus via YouTube ne sont pas téléchargeables.
+- **Playlists hors connexion** (web et téléphone) : menu de la playlist → « Télécharger la playlist ». Les titres libres sont gardés dans l'appli et lus sans réseau ; les titres YouTube restent en ligne.
 - **File d'attente** : « Lire ensuite », « Ajouter à la file », réordonner, retirer, aléatoire.
 - **Paroles synchronisées** en plein écran (service LRCLIB), avec réglage du décalage.
 - **Import de playlists publiques** depuis un lien Spotify ou Apple Music *(expérimental : dépend de pages web qui peuvent changer)*.

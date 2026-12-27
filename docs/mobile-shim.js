@@ -5,6 +5,7 @@
   const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('délai')), ms))]);
   // version web (iPhone, navigateur) : pas de moteur natif, donc les appels vers ces sites passent par le relais (qui ajoute les droits CORS)
   const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const directFetch = window.fetch.bind(window);   // sans relais : sert aux téléchargements
   if (!NATIVE && !window.__sonoraNoProxy) {
     const PROXY = new Set(['api.deezer.com', 'lrclib.net', 'itunes.apple.com', 'rss.applemarketingtools.com', 'www.youtube.com', 'archive.org', 'api.jamendo.com', 'open.spotify.com', 'music.apple.com']);
     const of = window.fetch.bind(window);
@@ -83,10 +84,22 @@
 
   // ---- fichiers audio du téléphone (import dans « Ma musique ») : stockés dans la mémoire de l'appli (IndexedDB)
   const idb = () => new Promise((res, rej) => { const r = indexedDB.open('sonora-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-  const idbPut = async (k, blob) => { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('f', 'readwrite'); tx.objectStore('f').put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); };
+  const idbPut = async (k, blob) => { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('f', 'readwrite'); tx.objectStore('f').put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); }); };
   const idbGet = async (k) => { const db = await idb(); return new Promise((res, rej) => { const r = db.transaction('f').objectStore('f').get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); };
   const fileUrls = {};
   const fileURL = async (k) => { if (fileUrls[k]) return fileUrls[k]; const b = await idbGet(k); if (!b) throw new Error('FILE_MISSING'); return (fileUrls[k] = URL.createObjectURL(b)); };
+  // titres téléchargés (clés « o:… ») : même stockage que les fichiers importés
+  const okUrl = (url) => { const u = new URL(url); if (u.protocol !== 'https:' || !/^(?:[\w-]+\.)*(?:archive\.org|jamendo\.com)$/.test(u.hostname)) throw new Error('Hôte non autorisé'); };
+  async function offlineSave(k, url) {
+    okUrl(url);
+    const res = await directFetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const b = await res.blob(), h = new Uint8Array(await b.slice(0, 3).arrayBuffer());
+    if (!((h[0] === 0x49 && h[1] === 0x44 && h[2] === 0x33) || (h[0] === 0xff && (h[1] & 0xe0) === 0xe0))) throw new Error('Pas un MP3');   // page d'erreur ou fichier abîmé : on ne garde pas
+    await idbPut(k, new Blob([b], { type: 'audio/mpeg' }));
+  }
+  const offlineKeys = async () => { const db = await idb(); return new Promise((res, rej) => { const r = db.transaction('f').objectStore('f').getAllKeys(); r.onsuccess = () => res(r.result.filter((k) => String(k).startsWith('o:'))); r.onerror = () => rej(r.error); }); };
+  const offlineRemove = async (k) => { const db = await idb(); await new Promise((res, rej) => { const tx = db.transaction('f', 'readwrite'); tx.objectStore('f').delete(k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); delete fileUrls[k]; };
   async function readTags(file) {
     const out = {};
     try {
@@ -173,6 +186,22 @@
         }
       }
     },
+    // « Télécharger le MP3 » : enregistré directement si le site l'autorise, sinon (et dans l'appli Android) le lien s'ouvre dans le navigateur
+    downloadFile: async (url, name) => {
+      okUrl(url);
+      const click = (href, o) => { const a = document.createElement('a'); a.href = href; Object.assign(a, o); document.body.appendChild(a); a.click(); a.remove(); };
+      if (!NATIVE) {
+        try {
+          const res = await directFetch(url);
+          if (!res.ok || /text\/html|json/.test(res.headers.get('content-type') || '')) throw new Error('HTTP ' + res.status);
+          const b = URL.createObjectURL(await res.blob());
+          click(b, { download: name }); setTimeout(() => URL.revokeObjectURL(b), 60000);
+          return 'saved';
+        } catch (e) { /* CORS ou réseau : on ouvre le lien */ }
+      }
+      click(url, { target: '_blank', rel: 'noopener' });
+      return 'opened';
+    },
     openExternal: async (url) => { if (/^https:\/\//.test(url)) window.open(url, '_blank'); },
     // comptes Sonora (même relais que sur PC)
     acctAvailable: async () => true,
@@ -195,7 +224,7 @@
     // clé YouTube : le relais s'en occupe
     ytKeyStatus: async () => ({ pub: true, hasKey: false }), ytKeySave: no, ytKeyClear: no, ytPublicSet: no, ytPublicTest: no,
     // fonctions de bureau : sans objet sur téléphone
-    pickFolder: none, pickFiles: pickAudio, fileURL, pickImage: pickImg, pickImageData: pickImg,
+    pickFolder: none, pickFiles: pickAudio, fileURL, offlineSave, offlineKeys, offlineRemove, pickImage: pickImg, pickImageData: pickImg,
     winCmd: () => {}, winIsMax: no, onWinState: () => {},
     overlayConfig: none, overlayState: () => {}, onOverlayCmd: () => {},
     checkUpdate: async () => ({ ok: false, error: 'Mise à jour : télécharge le nouvel APK.' }), installUpdate: no, onUpdate: () => {},
